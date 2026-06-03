@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Casa Rural Doña Sara | Calma, Naturaleza y Tradición en Calatayud</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display & Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Leaflet.js CSS for Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        earth: {
+                            50: '#FDFBF7',
+                            100: '#F5F2EB', // Warm beige
+                            200: '#E6DFD3',
+                            800: '#4A3E3D', // Dark brown
+                            900: '#2B231D', // Deep charcoal-brown
+                        },
+                        olive: {
+                            100: '#F0F3EF',
+                            400: '#8F9E8B', // Sage green
+                            700: '#3D4E3D', // Olive primary
+                            900: '#243024',
+                        },
+                        terracotta: {
+                            100: '#F9EFEA',
+                            500: '#C07A65', // Terracotta warm accent
+                            700: '#A05C48',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Montserrat', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-backdrop {
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        /* Custom transitions */
+        .fade-in-slide {
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        /* Style adjustments for custom placeholders markers */
+        .placeholder-highlight {
+            border: 1px dashed #C07A65;
+            background-color: rgba(192, 122, 101, 0.05);
+            padding: 2px 4px;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+        .placeholder-highlight:hover {
+            background-color: rgba(192, 122, 101, 0.15);
+        }
+        /* Custom styles for Leaflet map integration */
+        .leaflet-container {
+            font-family: 'Montserrat', sans-serif;
+        }
+        .route-active-card {
+            border-left-width: 6px;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="bg-earth-50 text-earth-900 font-sans antialiased overflow-x-hidden selection:bg-terracotta-100 selection:text-terracotta-700">
+
+    <!-- TOAST DE COMPARTIR (Aviso flotante de copiado) -->
+    <div id="share-toast" class="hidden fixed top-24 left-1/2 transform -translate-x-1/2 z-50 bg-earth-900 text-white px-6 py-3 rounded-full text-xs font-semibold shadow-2xl flex items-center gap-2 border border-earth-800 transition-all duration-300">
+        <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
+        <span>¡Enlace de Doña Sara copiado al portapapeles!</span>
+    </div>
+
+    <!-- PANEL DE CONFIGURACIÓN DE CANVAS (COLABORATIVO) -->
+    <div id="config-panel" class="fixed bottom-6 right-6 z-50 transition-all duration-300 transform translate-y-0">
+        <!-- Trigger Button -->
+        <button onclick="toggleConfigPanel()" class="bg-olive-700 hover:bg-olive-900 text-white p-4 rounded-full shadow-2xl flex items-center justify-center transition-all duration-300 gap-2 border border-olive-400">
+            <i class="fa-solid fa-sliders text-lg"></i>
+            <span class="text-sm font-medium pr-1">Personalizar Datos</span>
+        </button>
+        
+        <!-- Main Form Panel -->
+        <div id="panel-content" class="hidden absolute bottom-16 right-0 w-80 md:w-96 bg-white rounded-2xl shadow-2xl border border-earth-200 overflow-hidden transform transition-all duration-300">
+            <div class="bg-olive-700 text-white p-4 flex justify-between items-center">
+                <div>
+                    <h3 class="font-serif text-lg font-semibold">Doña Sara Editor</h3>
+                    <p class="text-xs text-olive-100">Modifica los marcadores en tiempo real</p>
+                </div>
+                <button onclick="toggleConfigPanel()" class="text-white hover:text-terracotta-100">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-5 max-h-[60vh] overflow-y-auto space-y-4 text-xs">
+                <!-- Ubicación -->
+                <div>
+                    <label class="block text-earth-800 font-semibold mb-1">Ubicación exacta de Doña Sara:</label>
+                    <input type="text" id="input-location" oninput="updatePlaceholders()" value="Camino del Suspiro, S/N, Calatayud, Zaragoza" class="w-full p-2 border border-earth-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-olive-700 bg-earth-50">
+                </div>
+                <!-- Dirección Completa -->
+                <div>
+                    <label class="block text-earth-800 font-semibold mb-1">Dirección completa (pie de página):</label>
+                    <input type="text" id="input-address" oninput="updatePlaceholders()" value="C. Suspiro, Barrio del Río, 50300 Calatayud" class="w-full p-2 border border-earth-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-olive-700 bg-earth-50">
+                </div>
+                <!-- Teléfono -->
+                <div>
+                    <label class="block text-earth-800 font-semibold mb-1">Teléfono de contacto:</label>
+                    <input type="text" id="input-phone" oninput="updatePlaceholders()" value="+34 637 384 424" class="w-full p-2 border border-earth-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-olive-700 bg-earth-50">
+                </div>
+                <!-- WhatsApp -->
+                <div>
+                    <label class="block text-earth-800 font-semibold mb-1">WhatsApp link/número:</label>
+                    <input type="text" id="input-whatsapp" oninput="updatePlaceholders()" value="+34 637 384 424" class="w-full p-2 border border-earth-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-olive-700 bg-earth-50">
+                </div>
+                <!-- Email -->
+                <div>
+                    <label class="block text-earth-800 font-semibold mb-1">Email de contacto:</label>
+                    <input type="text" id="input-email" oninput="updatePlaceholders()" value="reservas@casaruraldonasara.com" class="w-full p-2 border border-earth-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-olive-700 bg-earth-50">
+                </div>
+                <!-- Enlace de contacto -->
+                <div>
+                    <label class="block text-earth-800 font-semibold mb-1">Enlace de reserva externo:</label>
+                    <input type="text" id="input-link" oninput="updatePlaceholders()" value="https://example-booking-system.com/donasara" class="w-full p-2 border border-earth-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-olive-700 bg-earth-50">
+                </div>
+                <!-- Texto Personalizado -->
+                <div>
+                    <label class="block text-earth-800 font-semibold mb-1">Descripción personalizada sobre Doña Sara:</label>
+                    <textarea id="input-desc" oninput="updatePlaceholders()" rows="3" class="w-full p-2 border border-earth-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-olive-700 bg-earth-50">Doña Sara es una casa rural pensada para quienes buscan desconectar, respirar naturaleza y disfrutar de la calma del entorno. Un refugio acogedor donde tradición, comodidad y paisaje se unen para crear una experiencia inolvidable.</textarea>
+                </div>
+                
+                <div class="pt-2 border-t border-earth-100 flex items-center justify-between text-earth-800">
+                    <span>¿Satisfecho con la edición?</span>
+                    <button onclick="toggleConfigPanel()" class="bg-terracotta-500 hover:bg-terracotta-700 text-white px-3 py-1.5 rounded-md font-medium">Aplicar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER & NAVIGATION -->
+    <header class="sticky top-0 z-40 bg-earth-50/90 custom-backdrop transition-all duration-300 border-b border-earth-100">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <!-- Brand Logo -->
+            <a href="#inicio" class="flex flex-col">
+                <span class="font-serif text-2xl tracking-wide text-earth-900 font-semibold">Doña Sara</span>
+                <span class="text-[10px] uppercase tracking-widest text-olive-700 -mt-1 font-medium">Casa Rural &bull; Calatayud</span>
+            </a>
+            
+            <!-- Desktop Nav Links -->
+            <nav class="hidden md:flex items-center space-x-10 text-sm font-medium tracking-wide text-earth-800">
+                <a href="#inicio" class="hover:text-olive-700 transition-colors">Inicio</a>
+                <a href="#historia" class="hover:text-olive-700 transition-colors">Nuestra Historia</a>
+                <a href="#rutas" class="hover:text-olive-700 transition-colors">Rutas</a>
+                <a href="#imagenes" class="hover:text-olive-700 transition-colors">La Casa</a>
+                <a href="#reserva" class="hover:text-olive-700 transition-colors">Reservar</a>
+            </nav>
+            
+            <!-- Desktop CTA & Share -->
+            <div class="hidden md:flex items-center gap-3">
+                <button onclick="sharePage()" class="bg-earth-100 hover:bg-earth-200 text-earth-800 text-xs font-semibold tracking-wider uppercase px-4 py-3 rounded-lg transition-all border border-earth-200 flex items-center gap-2" title="Compartir esta web">
+                    <i class="fa-solid fa-share-nodes text-terracotta-500"></i> Compartir
+                </button>
+                <a href="#reserva" class="bg-olive-700 hover:bg-olive-900 text-white text-xs font-semibold tracking-wider uppercase px-6 py-3 rounded-lg transition-all shadow-sm">
+                    Reservar Estancia
+                </a>
+            </div>
+            
+            <!-- Mobile Menu Toggle -->
+            <button onclick="toggleMobileMenu()" class="md:hidden text-earth-900 focus:outline-none" aria-label="Menu">
+                <i id="menu-icon" class="fa-solid fa-bars text-xl"></i>
+            </button>
+        </div>
+        
+        <!-- Mobile Dropdown Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-earth-100 border-b border-earth-200 transition-all duration-300">
+            <div class="px-6 py-4 flex flex-col space-y-4 font-medium text-earth-800 text-sm">
+                <a href="#inicio" onclick="toggleMobileMenu()" class="hover:text-olive-700">Inicio</a>
+                <a href="#historia" onclick="toggleMobileMenu()" class="hover:text-olive-700">Nuestra Historia</a>
+                <a href="#rutas" onclick="toggleMobileMenu()" class="hover:text-olive-700">Rutas</a>
+                <a href="#imagenes" onclick="toggleMobileMenu()" class="hover:text-olive-700">La Casa</a>
+                <a href="#reserva" onclick="toggleMobileMenu()" class="hover:text-olive-700">Reservar</a>
+                
+                <!-- Mobile Share Button -->
+                <button onclick="sharePage(); toggleMobileMenu()" class="w-full bg-white text-earth-900 py-2.5 px-4 rounded-lg text-center uppercase text-xs tracking-wider border border-earth-200 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-share-nodes text-terracotta-500"></i> Compartir Web
+                </button>
+                
+                <a href="#reserva" onclick="toggleMobileMenu()" class="bg-olive-700 text-white py-2.5 px-4 rounded-lg text-center uppercase text-xs tracking-wider">
+                    Reservar Estancia
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- SECTION 1: INICIO (HERO) -->
+    <section id="inicio" class="relative min-h-[90vh] flex flex-col justify-center items-center py-20 bg-earth-100">
+        <!-- Background Image with Overlay -->
+        <div class="absolute inset-0 z-0">
+            <img src="https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&q=80&w=1920" 
+                 onerror="this.src='https://placehold.co/1920x1080/D3C2B0/4A3E3D?text=Casa+Rural+Doña+Sara+Calatayud'"
+                 alt="Casa Rural Doña Sara en Calatayud" 
+                 class="w-full h-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-r from-earth-900/80 via-earth-900/60 to-earth-900/45"></div>
+        </div>
+
+        <!-- Hero Content -->
+        <div class="relative z-10 max-w-5xl mx-auto px-6 text-center text-white flex flex-col items-center">
+            <span class="inline-block bg-white/10 custom-backdrop text-olive-100 text-xs font-semibold uppercase tracking-widest px-4 py-2 rounded-full mb-6 border border-white/20">
+                <i class="fa-solid fa-feather-pointed mr-2 text-terracotta-500"></i>Refugio de Naturaleza & Historia
+            </span>
+            
+            <h1 class="font-serif text-5xl md:text-7xl lg:text-8xl tracking-tight mb-8 font-bold leading-tight drop-shadow-sm">
+                Doña Sara
+            </h1>
+            
+            <p id="placeholder-text-desc" class="placeholder-highlight max-w-2xl text-base md:text-lg lg:text-xl text-earth-100/90 leading-relaxed font-light mb-10">
+                Doña Sara es una casa rural pensada para quienes buscan desconectar, respirar naturaleza y disfrutar de la calma del entorno. Un refugio acogedor donde tradición, comodidad y paisaje se unen para crear una experiencia inolvidable.
+            </p>
+            
+            <!-- Quick Links / CTA -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center items-center w-full max-w-md">
+                <a href="#reserva" class="w-full sm:w-auto bg-terracotta-500 hover:bg-terracotta-700 text-white font-medium px-8 py-4 rounded-lg shadow-xl transition-all hover:-translate-y-0.5 text-center text-sm tracking-wide">
+                    Planificar Escapada
+                </a>
+                <a href="#historia" class="w-full sm:w-auto bg-white/10 custom-backdrop hover:bg-white/20 text-white border border-white/30 font-medium px-8 py-4 rounded-lg transition-all text-center text-sm tracking-wide">
+                    Descubrir Calatayud
+                </a>
+            </div>
+            
+            <!-- Floating Indicator -->
+            <div class="absolute bottom-[-60px] md:bottom-[-40px] left-1/2 transform -translate-x-1/2 flex flex-col items-center text-earth-900 z-10 animate-bounce">
+                <span class="text-[10px] uppercase tracking-widest text-earth-800 font-semibold mb-2">Descubrir</span>
+                <i class="fa-solid fa-chevron-down text-olive-700"></i>
+            </div>
+        </div>
+    </section>
+
+    <!-- INTEGRATED MINIMAL MAP SECTION -->
+    <section class="relative bg-earth-50 py-16 px-6 z-20 border-b border-earth-100">
+        <div class="max-w-5xl mx-auto">
+            <div class="bg-white rounded-2xl shadow-lg border border-earth-100 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+                <!-- Info Section -->
+                <div class="p-8 md:p-12 md:col-span-5 flex flex-col justify-center">
+                    <span class="text-xs uppercase font-bold tracking-widest text-terracotta-500 mb-2">¿Cómo llegar?</span>
+                    <h3 class="font-serif text-2xl font-bold text-earth-900 mb-4">Ubicación de Ensueño</h3>
+                    <p class="text-sm text-earth-800 leading-relaxed mb-6">
+                        Ubicada estratégicamente en las inmediaciones de Calatayud, Doña Sara te ofrece fácil acceso a los valles fluviales de la comarca, a la vez que resguarda tu privacidad en un entorno íntimo y silencioso.
+                    </p>
+                    <div class="space-y-3">
+                        <div class="flex items-start gap-3 text-sm text-earth-900">
+                            <i class="fa-solid fa-location-dot text-terracotta-500 mt-1"></i>
+                            <div>
+                                <span class="block font-semibold">Dirección de Acceso</span>
+                                <span id="placeholder-text-location" class="placeholder-highlight text-xs text-earth-800">Camino del Suspiro, S/N, Calatayud, Zaragoza</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Map Block Placeholder (Minimal SVG Map) -->
+                <div class="relative bg-earth-100 h-64 md:h-auto md:col-span-7 flex flex-col items-center justify-center p-6 border-t md:border-t-0 md:border-l border-earth-100 min-h-[300px]">
+                    <!-- Minimalist SVG Abstract Map Graphic -->
+                    <div class="absolute inset-0 opacity-20 pointer-events-none">
+                        <svg class="w-full h-full" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+                            <!-- Abstract topographic contours and roads -->
+                            <path d="M-10,120 Q120,50 340,110 T700,90" fill="none" stroke="#4A3E3D" stroke-width="2" />
+                            <path d="M0,250 Q180,300 380,180 T800,220" fill="none" stroke="#4A3E3D" stroke-width="1" />
+                            <path d="M150,0 Q220,150 210,400" fill="none" stroke="#8F9E8B" stroke-width="3" />
+                            <path d="M450,-50 Q390,200 480,450" fill="none" stroke="#C07A65" stroke-dasharray="5,5" stroke-width="1.5" />
+                        </svg>
+                    </div>
+                    
+                    <div class="relative text-center z-10 max-w-md px-4">
+                        <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg mx-auto mb-4 border border-earth-200">
+                            <i class="fa-solid fa-map-location-dot text-2xl text-olive-700 animate-pulse"></i>
+                        </div>
+                        <h4 class="font-serif text-lg font-bold text-earth-900 mb-1">{UBICACIÓN EXACTA DE DOÑA SARA}</h4>
+                        <p class="text-xs text-earth-800 mb-4">La ubicación precisa será compartida al momento de confirmar tu reserva para mantener el absoluto confort y privacidad de nuestros huéspedes.</p>
+                        <a href="https://maps.google.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs font-semibold text-olive-700 hover:text-olive-900">
+                            Ver en Google Maps <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 4: NUESTRA HISTORIA -->
+    <section id="historia" class="py-24 bg-earth-100 relative overflow-hidden">
+        <!-- Abstract Terracotta & Olive Background Blobs for natural feel -->
+        <div class="absolute -left-32 top-12 w-96 h-96 bg-terracotta-100/40 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -right-32 bottom-12 w-96 h-96 bg-olive-100/50 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+                
+                <!-- Left Column: Rich Storytelling Text -->
+                <div class="space-y-8">
+                    <div class="space-y-3">
+                        <span class="text-xs uppercase tracking-widest font-semibold text-olive-700 flex items-center gap-2">
+                            <span class="w-8 h-px bg-olive-700"></span>Calidez, Legado y Entorno
+                        </span>
+                        <h2 class="font-serif text-4xl md:text-5xl font-bold tracking-tight text-earth-900 leading-tight">
+                            Nuestra Historia
+                        </h2>
+                    </div>
+                    
+                    <p class="text-base text-earth-800 leading-relaxed font-light">
+                        <strong class="font-semibold text-olive-700">Calatayud es una tierra con siglos de historia.</strong> Sus orígenes se remontan a épocas antiguas y su legado conserva huellas romanas, musulmanas y cristianas. Pasear por sus calles es descubrir iglesias mudéjares únicas, torres que alcanzan el cielo, rincones llenos de memoria y paisajes que invitan a detenerse.
+                    </p>
+                    
+                    <p class="text-base text-earth-800 leading-relaxed font-light">
+                        Desde <strong class="font-semibold text-earth-900">Doña Sara</strong>, cada estancia se convierte en una oportunidad para disfrutar de la calma rural, deleitarse con el rumor del viento en la vega y conocer de cerca uno de los lugares con más carácter de Aragón. Nuestra casa rinde tributo a las generaciones pasadas, recuperando materiales nobles como el adobe, la piedra local y vigas de madera restauradas, combinándolos con el confort del siglo XXI.
+                    </p>
+                    
+                    <!-- Values Icons Grid -->
+                    <div class="grid grid-cols-3 gap-6 pt-4 border-t border-earth-200">
+                        <div class="flex flex-col items-start">
+                            <span class="text-terracotta-500 text-2xl mb-2"><i class="fa-solid fa-dharmachakra"></i></span>
+                            <h4 class="font-serif text-sm font-bold text-earth-900 mb-1">Mudéjar</h4>
+                            <p class="text-xs text-earth-800 leading-normal">Arquitectura Patrimonio de la Humanidad.</p>
+                        </div>
+                        <div class="flex flex-col items-start">
+                            <span class="text-olive-700 text-2xl mb-2"><i class="fa-solid fa-mountain-sun"></i></span>
+                            <h4 class="font-serif text-sm font-bold text-earth-900 mb-1">Naturaleza</h4>
+                            <p class="text-xs text-earth-800 leading-normal">Rutas, olivares y la calma de la vega.</p>
+                        </div>
+                        <div class="flex flex-col items-start">
+                            <span class="text-terracotta-500 text-2xl mb-2"><i class="fa-solid fa-wine-glass"></i></span>
+                            <h4 class="font-serif text-sm font-bold text-earth-900 mb-1">Gastronomía</h4>
+                            <p class="text-xs text-earth-800 leading-normal">Vinos de Denominación de Origen.</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Right Column: Expressive Graphics & Interactive Map Quote -->
+                <div class="relative">
+                    <!-- Layered Image Composition for high-end look -->
+                    <div class="relative z-10 rounded-2xl overflow-hidden shadow-2xl border-4 border-white aspect-[4/3] max-w-lg mx-auto">
+                        <img src="https://images.unsplash.com/photo-1543807535-eceef0bc6599?auto=format&fit=crop&q=80&w=1200" 
+                             onerror="this.src='https://placehold.co/800x600/D3C2B0/4A3E3D?text=Calatayud+Entorno'"
+                             alt="Entorno Rural y viñedos de Calatayud" 
+                             class="w-full h-full object-cover">
+                    </div>
+                    <!-- Small overlay image badge -->
+                    <div class="hidden md:block absolute -bottom-10 -left-6 z-20 bg-white p-4 rounded-xl shadow-xl max-w-xs border border-earth-100">
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-quote-left text-2xl text-terracotta-500"></i>
+                            <p class="text-xs italic text-earth-800">
+                                "Un punto de partida ideal para descubrir la Ruta Mudéjar de Aragón y los cañones del río Piedra."
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 5: RUTAS RECOMENDADAS (NEW SECTION) -->
+    <section id="rutas" class="py-24 bg-earth-50 relative border-b border-earth-100">
+        <div class="max-w-7xl mx-auto px-6">
+            
+            <div class="text-center max-w-2xl mx-auto mb-16 space-y-4">
+                <span class="text-xs uppercase tracking-widest font-semibold text-olive-700">Explora la Comarca</span>
+                <h2 class="font-serif text-4xl md:text-5xl font-bold text-earth-900">Sugerencias de Rutas</h2>
+                <p class="text-sm text-earth-800 leading-relaxed">
+                    Hemos preparado tres itinerarios inolvidables para descubrir el patrimonio mudéjar, la frescura de los parajes naturales y los aromas del vino local desde la tranquilidad de Doña Sara.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
+                <!-- Left Side: Interactive Route Selector Cards -->
+                <div class="lg:col-span-5 flex flex-col justify-between space-y-4">
+                    
+                    <!-- Route Card 1 -->
+                    <div id="route-card-0" onclick="selectRoute(0)" class="cursor-pointer bg-white p-6 rounded-2xl border-l-4 border-earth-200 hover:border-terracotta-500 transition-all duration-300 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start gap-2 mb-2">
+                                <span class="bg-terracotta-100 text-terracotta-700 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                                    Ruta Mudéjar e Historia
+                                </span>
+                                <span class="text-xs text-earth-800 font-semibold"><i class="fa-solid fa-car mr-1"></i> 35 km</span>
+                            </div>
+                            <h3 class="font-serif text-lg font-bold text-earth-900 mb-2">Patrimonio de la Humanidad</h3>
+                            <p class="text-xs text-earth-800 leading-relaxed">
+                                Recorre los monumentos mudéjares más icónicos. Desde las deslumbrantes iglesias de Calatayud hasta los torreones árabes de Ateca y Terrer.
+                            </p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-earth-100 flex justify-between items-center text-[11px] text-earth-800">
+                            <span><i class="fa-solid fa-clock mr-1"></i> Medio día</span>
+                            <span class="text-terracotta-700 font-semibold flex items-center gap-1">Ver en mapa <i class="fa-solid fa-arrow-right text-[10px]"></i></span>
+                        </div>
+                    </div>
+
+                    <!-- Route Card 2 -->
+                    <div id="route-card-1" onclick="selectRoute(1)" class="cursor-pointer bg-white p-6 rounded-2xl border-l-4 border-earth-200 hover:border-olive-700 transition-all duration-300 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start gap-2 mb-2">
+                                <span class="bg-olive-100 text-olive-900 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                                    Ruta del Agua y Naturaleza
+                                </span>
+                                <span class="text-xs text-earth-800 font-semibold"><i class="fa-solid fa-car mr-1"></i> 55 km</span>
+                            </div>
+                            <h3 class="font-serif text-lg font-bold text-earth-900 mb-2">El Susurro del Agua</h3>
+                            <p class="text-xs text-earth-800 leading-relaxed">
+                                Siente la magia del agua en el espectacular Monasterio de Piedra y déjate maravillar por los cañones de roca y balnearios medicinales en Jaraba.
+                            </p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-earth-100 flex justify-between items-center text-[11px] text-earth-800">
+                            <span><i class="fa-solid fa-clock mr-1"></i> Día Completo</span>
+                            <span class="text-olive-700 font-semibold flex items-center gap-1">Ver en mapa <i class="fa-solid fa-arrow-right text-[10px]"></i></span>
+                        </div>
+                    </div>
+
+                    <!-- Route Card 3 -->
+                    <div id="route-card-2" onclick="selectRoute(2)" class="cursor-pointer bg-white p-6 rounded-2xl border-l-4 border-earth-200 hover:border-[#881337] transition-all duration-300 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start gap-2 mb-2">
+                                <span class="bg-rose-100 text-rose-900 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                                    Ruta del Vino y Arqueología
+                                </span>
+                                <span class="text-xs text-earth-800 font-semibold"><i class="fa-solid fa-car mr-1"></i> 40 km</span>
+                            </div>
+                            <h3 class="font-serif text-lg font-bold text-earth-900 mb-2">Garnachas y Raíces Celtas</h3>
+                            <p class="text-xs text-earth-800 leading-relaxed">
+                                Visita las bodegas centenarias con D.O. Calatayud en Munébrega y descubre Segeda, la mítica ciudad celtíbera que cambió el calendario romano en Mara.
+                            </p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-earth-100 flex justify-between items-center text-[11px] text-earth-800">
+                            <span><i class="fa-solid fa-clock mr-1"></i> Medio día / Tarde</span>
+                            <span class="text-[#881337] font-semibold flex items-center gap-1">Ver en mapa <i class="fa-solid fa-arrow-right text-[10px]"></i></span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right Side: Beautiful Interactive Leaflet Map Panel -->
+                <div class="lg:col-span-7 flex flex-col">
+                    <div class="bg-white p-4 rounded-2xl shadow-md border border-earth-100 flex-1 flex flex-col min-h-[450px]">
+                        <!-- Map Legend / Toolbar -->
+                        <div class="flex flex-wrap justify-between items-center pb-3 border-b border-earth-100 mb-3 text-xs gap-2">
+                            <span class="font-semibold text-earth-900"><i class="fa-solid fa-location-crosshairs mr-1 text-olive-700"></i> Mapa de Itinerarios Comarcales</span>
+                            <div class="flex gap-4">
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-terracotta-500"></span>Mudéjar</span>
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-olive-700"></span>Agua</span>
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#881337]"></span>Vinos</span>
+                            </div>
+                        </div>
+                        <!-- Leaflet actual mount target -->
+                        <div id="interactive-routes-map" class="w-full flex-1 rounded-xl bg-earth-100 overflow-hidden relative z-10 min-h-[380px]"></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- SECTION 3: IMÁGENES -->
+    <section id="imagenes" class="py-24 bg-earth-50">
+        <div class="max-w-7xl mx-auto px-6">
+            <!-- Header of Section -->
+            <div class="text-center max-w-2xl mx-auto mb-16 space-y-4">
+                <span class="text-xs uppercase tracking-widest font-semibold text-terracotta-500">Interiores Cuidados</span>
+                <h2 class="font-serif text-4xl md:text-5xl font-bold text-earth-900">Un Vistazo por Dentro</h2>
+                <p class="text-sm text-earth-800 leading-relaxed">
+                    Nuestros espacios combinan la rústica nobleza de la madera y piedra natural con una decoración contemporánea, luminosa y sumamente confortable.
+                </p>
+            </div>
+            
+            <!-- Gallery Grid with Elegant Hover and Lightbox triggers -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Gallery Item 1 -->
+                <div onclick="openLightbox(0)" class="group cursor-pointer bg-white rounded-2xl overflow-hidden shadow-sm border border-earth-100 hover:shadow-xl transition-all duration-300">
+                    <div class="aspect-[4/3] overflow-hidden relative">
+                        <img id="gal-img-0" src="https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&q=80&w=800" 
+                             onerror="this.src='https://placehold.co/800x600/EAE3D2/2B231D?text=Dormitorio+Principal'"
+                             alt="Dormitorio rural acogedor" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-earth-900/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                            <span class="text-white text-xs font-medium tracking-wider uppercase"><i class="fa-solid fa-expand mr-2"></i>Ampliar Imagen</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h4 class="font-serif font-bold text-earth-900 text-lg">Dormitorio Principal</h4>
+                        <p class="text-xs text-earth-800 mt-1">Vigas vistas, sábanas de lino orgánico y ventanas orientadas al amanecer.</p>
+                    </div>
+                </div>
+
+                <!-- Gallery Item 2 -->
+                <div onclick="openLightbox(1)" class="group cursor-pointer bg-white rounded-2xl overflow-hidden shadow-sm border border-earth-100 hover:shadow-xl transition-all duration-300">
+                    <div class="aspect-[4/3] overflow-hidden relative">
+                        <img id="gal-img-1" src="https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&q=80&w=800" 
+                             onerror="this.src='https://placehold.co/800x600/EAE3D2/2B231D?text=Salón+Principal'"
+                             alt="Salón rústico con chimenea" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-earth-900/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                            <span class="text-white text-xs font-medium tracking-wider uppercase"><i class="fa-solid fa-expand mr-2"></i>Ampliar Imagen</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h4 class="font-serif font-bold text-earth-900 text-lg">Salón Acogedor</h4>
+                        <p class="text-xs text-earth-800 mt-1">Un espacio ideal para conversar, con chimenea de leña tradicional y sillones de piel.</p>
+                    </div>
+                </div>
+
+                <!-- Gallery Item 3 -->
+                <div onclick="openLightbox(2)" class="group cursor-pointer bg-white rounded-2xl overflow-hidden shadow-sm border border-earth-100 hover:shadow-xl transition-all duration-300">
+                    <div class="aspect-[4/3] overflow-hidden relative">
+                        <img id="gal-img-2" src="https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&q=80&w=800" 
+                             onerror="this.src='https://placehold.co/800x600/EAE3D2/2B231D?text=Cocina+Comedor'"
+                             alt="Cocina de diseño tradicional" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-earth-900/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                            <span class="text-white text-xs font-medium tracking-wider uppercase"><i class="fa-solid fa-expand mr-2"></i>Ampliar Imagen</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h4 class="font-serif font-bold text-earth-900 text-lg">Cocina Tradicional</h4>
+                        <p class="text-xs text-earth-800 mt-1">Totalmente equipada con detalles rústicos en piedra y alacenas de madera maciza.</p>
+                    </div>
+                </div>
+
+                <!-- Gallery Item 4 -->
+                <div onclick="openLightbox(3)" class="group cursor-pointer bg-white rounded-2xl overflow-hidden shadow-sm border border-earth-100 hover:shadow-xl transition-all duration-300">
+                    <div class="aspect-[4/3] overflow-hidden relative">
+                        <img id="gal-img-3" src="https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&q=80&w=800" 
+                             onerror="this.src='https://placehold.co/800x600/EAE3D2/2B231D?text=Baño+Rural'"
+                             alt="Baño de diseño rústico" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-earth-900/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                            <span class="text-white text-xs font-medium tracking-wider uppercase"><i class="fa-solid fa-expand mr-2"></i>Ampliar Imagen</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h4 class="font-serif font-bold text-earth-900 text-lg">Baño de Piedra</h4>
+                        <p class="text-xs text-earth-800 mt-1">Detalles en losas de río, grifería vintage y toallas de algodón premium.</p>
+                    </div>
+                </div>
+
+                <!-- Gallery Item 5 -->
+                <div onclick="openLightbox(4)" class="group cursor-pointer bg-white rounded-2xl overflow-hidden shadow-sm border border-earth-100 hover:shadow-xl transition-all duration-300">
+                    <div class="aspect-[4/3] overflow-hidden relative">
+                        <img id="gal-img-4" src="https://images.unsplash.com/photo-1507089947368-19c1da9775ae?auto=format&fit=crop&q=80&w=800" 
+                             onerror="this.src='https://placehold.co/800x600/EAE3D2/2B231D?text=Rincones+Especiales'"
+                             alt="Detalles de decoración" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-earth-900/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                            <span class="text-white text-xs font-medium tracking-wider uppercase"><i class="fa-solid fa-expand mr-2"></i>Ampliar Imagen</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h4 class="font-serif font-bold text-earth-900 text-lg">Rincones con Encanto</h4>
+                        <p class="text-xs text-earth-800 mt-1">Detalles de iluminación tenue, piezas de cerámica local y un rincón de lectura.</p>
+                    </div>
+                </div>
+
+                <!-- Gallery Item 6 -->
+                <div onclick="openLightbox(5)" class="group cursor-pointer bg-white rounded-2xl overflow-hidden shadow-sm border border-earth-100 hover:shadow-xl transition-all duration-300">
+                    <div class="aspect-[4/3] overflow-hidden relative">
+                        <img id="gal-img-5" src="https://images.unsplash.com/photo-1502005229762-fc1b2381f0d5?auto=format&fit=crop&q=80&w=800" 
+                             onerror="this.src='https://placehold.co/800x600/EAE3D2/2B231D?text=Entorno+Exterior'"
+                             alt="Detalle de terraza exterior" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-earth-900/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                            <span class="text-white text-xs font-medium tracking-wider uppercase"><i class="fa-solid fa-expand mr-2"></i>Ampliar Imagen</span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h4 class="font-serif font-bold text-earth-900 text-lg">Terraza y Desayunador</h4>
+                        <p class="text-xs text-earth-800 mt-1">Con vistas directas a los campos aragoneses, ideal para un desayuno al aire fresco.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Real Photos Placeholder Info Tag -->
+            <div class="mt-12 bg-earth-100 border border-earth-200 p-4 rounded-xl text-center text-xs text-earth-800 max-w-lg mx-auto">
+                <i class="fa-solid fa-camera mr-2 text-terracotta-500"></i>
+                <span>Las imágenes presentadas son demostrativas. Al editar la plantilla puedes insertar tus {IMÁGENES REALES DE LA CASA RURAL}.</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- LIGHTBOX MODAL -->
+    <div id="lightbox" class="hidden fixed inset-0 z-50 bg-black/95 custom-backdrop flex flex-col justify-center items-center p-4">
+        <button onclick="closeLightbox()" class="absolute top-6 right-6 text-white/80 hover:text-white text-3xl">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="max-w-4xl w-full flex justify-between items-center gap-4">
+            <!-- Prev Button -->
+            <button onclick="changeLightboxImg(-1)" class="text-white/60 hover:text-white text-2xl p-2">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            
+            <div class="text-center w-full">
+                <img id="lightbox-img" class="max-h-[75vh] max-w-full rounded-lg mx-auto object-contain border border-white/10" src="" alt="Ampliada">
+                <p id="lightbox-title" class="text-white font-serif mt-4 text-xl font-semibold"></p>
+                <p id="lightbox-desc" class="text-white/70 text-sm mt-1"></p>
+            </div>
+            
+            <!-- Next Button -->
+            <button onclick="changeLightboxImg(1)" class="text-white/60 hover:text-white text-2xl p-2">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- SECTION 2: RESERVA -->
+    <section id="reserva" class="py-24 bg-olive-700 text-white relative overflow-hidden">
+        <!-- Abstract Terracotta Shape -->
+        <div class="absolute right-0 top-0 w-96 h-96 bg-terracotta-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        
+        <div class="max-w-6xl mx-auto px-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+                
+                <!-- Left Details Info Column -->
+                <div class="lg:col-span-5 space-y-6">
+                    <span class="text-xs uppercase tracking-widest font-semibold text-terracotta-100">Disponibilidad Inmediata</span>
+                    <h2 class="font-serif text-4xl md:text-5xl font-bold tracking-tight">Reserva tu Estancia</h2>
+                    <p class="text-sm text-olive-100 leading-relaxed font-light">
+                        Contacta con nosotros para consultar disponibilidad, resolver tus dudas o reservar tu escapada rural. Te responderemos personalmente en menos de 2 horas.
+                    </p>
+                    
+                    <div class="space-y-4 pt-4 border-t border-olive-400">
+                        <!-- Teléfono Link -->
+                        <a href="tel:#" id="link-phone-cta" class="flex items-center gap-4 hover:translate-x-1 transition-transform group">
+                            <div class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center border border-white/20 group-hover:bg-terracotta-500">
+                                <i class="fa-solid fa-phone text-sm"></i>
+                            </div>
+                            <div>
+                                <span class="block text-xs uppercase tracking-wider text-olive-100">Llámanos</span>
+                                <span id="placeholder-text-phone" class="placeholder-highlight text-sm font-semibold">+34 637 384 424</span>
+                            </div>
+                        </a>
+                        
+                        <!-- WhatsApp Link -->
+                        <a href="https://wa.me/#" id="link-whatsapp-cta" target="_blank" rel="noopener" class="flex items-center gap-4 hover:translate-x-1 transition-transform group">
+                            <div class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center border border-white/20 group-hover:bg-[#25D366]">
+                                <i class="fa-brands fa-whatsapp text-lg"></i>
+                            </div>
+                            <div>
+                                <span class="block text-xs uppercase tracking-wider text-olive-100">WhatsApp Directo</span>
+                                <span id="placeholder-text-whatsapp" class="placeholder-highlight text-sm font-semibold">+34 637 384 424</span>
+                            </div>
+                        </a>
+                        
+                        <!-- Email Link -->
+                        <a href="mailto:#" id="link-email-cta" class="flex items-center gap-4 hover:translate-x-1 transition-transform group">
+                            <div class="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center border border-white/20 group-hover:bg-terracotta-500">
+                                <i class="fa-solid fa-envelope text-sm"></i>
+                            </div>
+                            <div>
+                                <span class="block text-xs uppercase tracking-wider text-olive-100">Escríbenos un correo</span>
+                                <span id="placeholder-text-email" class="placeholder-highlight text-sm font-semibold">reservas@casaruraldonasara.com</span>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+                
+                <!-- Right Reservation Widget Column -->
+                <div class="lg:col-span-7 bg-white text-earth-900 rounded-2xl shadow-2xl p-8 border border-earth-100">
+                    <h3 class="font-serif text-2xl font-bold text-earth-800 mb-6 flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-check text-terracotta-500"></i> Cotizar & Solicitar Pre-reserva
+                    </h3>
+                    
+                    <!-- Dynamic Interactive Quote Form -->
+                    <form id="booking-calculator-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-earth-800 uppercase tracking-wider mb-1">Fecha de Entrada</label>
+                                <input type="date" id="calc-checkin" required onchange="calculatePrice()" class="w-full p-3 border border-earth-200 rounded-lg text-sm bg-earth-50 focus:outline-none focus:ring-1 focus:ring-olive-700">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-earth-800 uppercase tracking-wider mb-1">Fecha de Salida</label>
+                                <input type="date" id="calc-checkout" required onchange="calculatePrice()" class="w-full p-3 border border-earth-200 rounded-lg text-sm bg-earth-50 focus:outline-none focus:ring-1 focus:ring-olive-700">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-earth-800 uppercase tracking-wider mb-1">Huéspedes (Máx. 8)</label>
+                                <select id="calc-guests" onchange="calculatePrice()" class="w-full p-3 border border-earth-200 rounded-lg text-sm bg-earth-50 focus:outline-none focus:ring-1 focus:ring-olive-700">
+                                    <option value="1">1 Huésped</option>
+                                    <option value="2" selected>2 Huéspedes</option>
+                                    <option value="4">4 Huéspedes</option>
+                                    <option value="6">6 Huéspedes</option>
+                                    <option value="8">8 Huéspedes (Casa Completa)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-earth-800 uppercase tracking-wider mb-1">Tu Nombre Completo</label>
+                                <input type="text" id="calc-name" required placeholder="p.ej. Carmen Martínez" class="w-full p-3 border border-earth-200 rounded-lg text-sm bg-earth-50 focus:outline-none focus:ring-1 focus:ring-olive-700">
+                            </div>
+                        </div>
+
+                        <!-- Price Calculation Box -->
+                        <div id="price-box" class="hidden p-4 bg-earth-100 rounded-xl border border-earth-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                            <div>
+                                <span class="text-xs text-earth-800 uppercase font-semibold">Presupuesto Estimado</span>
+                                <div class="flex items-baseline gap-1 mt-1">
+                                    <span id="estimated-price" class="text-3xl font-serif font-bold text-olive-700">0</span>
+                                    <span class="text-sm font-semibold text-earth-900">€</span>
+                                    <span class="text-xs text-earth-800 ml-2" id="estimated-nights"></span>
+                                </div>
+                            </div>
+                            <div class="text-right text-xs text-earth-800">
+                                <p>&bull; Sujeto a temporada</p>
+                                <p>&bull; Tasas incluidas</p>
+                            </div>
+                        </div>
+                        
+                        <!-- CTA Main booking button -->
+                        <button type="submit" class="w-full bg-terracotta-500 hover:bg-terracotta-700 text-white font-semibold py-4 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 tracking-wide text-sm uppercase">
+                            <i class="fa-solid fa-envelope-open-text"></i> Contactar para reservar
+                        </button>
+                    </form>
+                    
+                    <!-- Booking dynamic result modal screen (Success) -->
+                    <div id="form-success-alert" class="hidden mt-4 p-4 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200 text-xs flex items-start gap-2">
+                        <i class="fa-solid fa-circle-check text-base text-emerald-600 mt-0.5"></i>
+                        <div>
+                            <span class="font-bold">¡Solicitud Procesada!</span> Redirigiendo a tu sistema de mensajería para finalizar el contacto directo mediante el enlace preparado: <a id="placeholder-text-link" href="#" target="_blank" class="underline font-semibold text-emerald-900">{ENLACE DE CONTACTO}</a>.
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="bg-earth-900 text-earth-100 pt-20 pb-12 border-t border-earth-800">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
+                <!-- Col 1: Brand Info -->
+                <div class="md:col-span-2 space-y-4">
+                    <span class="font-serif text-3xl font-bold tracking-wide text-white">Doña Sara</span>
+                    <p class="text-sm text-earth-200 leading-relaxed max-w-sm">
+                        Un remanso de paz en Calatayud. Una casa rural auténtica diseñada para el descanso en equilibrio con la historia y paisajes de Aragón.
+                    </p>
+                    <div class="flex space-x-4 pt-2">
+                        <a href="#" class="text-earth-200 hover:text-terracotta-500 transition-colors"><i class="fa-brands fa-instagram text-lg"></i></a>
+                        <a href="#" class="text-earth-200 hover:text-terracotta-500 transition-colors"><i class="fa-brands fa-facebook text-lg"></i></a>
+                        <a href="#" class="text-earth-200 hover:text-terracotta-500 transition-colors"><i class="fa-brands fa-tripadvisor text-lg"></i></a>
+                    </div>
+                </div>
+                
+                <!-- Col 2: Navigation -->
+                <div class="space-y-4">
+                    <h4 class="font-serif text-base font-semibold text-white">Secciones</h4>
+                    <ul class="space-y-2 text-sm text-earth-200">
+                        <li><a href="#inicio" class="hover:text-terracotta-500 transition-colors">Inicio</a></li>
+                        <li><a href="#historia" class="hover:text-terracotta-500 transition-colors">Nuestra Historia</a></li>
+                        <li><a href="#imagenes" class="hover:text-terracotta-500 transition-colors">La Casa</a></li>
+                        <li><a href="#reserva" class="hover:text-terracotta-500 transition-colors">Reserva tu Estancia</a></li>
+                    </ul>
+                </div>
+                
+                <!-- Col 3: Contact Details -->
+                <div class="space-y-4">
+                    <h4 class="font-serif text-base font-semibold text-white">Información Útil</h4>
+                    <ul class="space-y-3 text-sm text-earth-200">
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-location-dot mt-1 text-terracotta-500"></i>
+                            <span id="placeholder-text-address" class="placeholder-highlight">{DIRECCIÓN COMPLETA}</span>
+                        </li>
+                        <li class="flex items-center gap-2">
+                            <i class="fa-solid fa-clock text-terracotta-500"></i>
+                            <span>Check-in: 15:00h | Check-out: 11:00h</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Bottom Bar -->
+            <div class="pt-8 border-t border-earth-800 flex flex-col md:flex-row justify-between items-center text-xs text-earth-200 gap-4">
+                <p>&copy; 2026 Casa Rural Doña Sara. Todos los derechos reservados.</p>
+                <div class="flex space-x-6">
+                    <a href="#" class="hover:underline">Aviso Legal</a>
+                    <a href="#" class="hover:underline">Política de Privacidad</a>
+                    <a href="#" class="hover:underline">Políticas de Cancelación</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <!-- Leaflet JS Library loaded securely -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <script>
+        // Placeholder Registry Object (Used to easily update values dynamically)
+        const placeholders = {
+            location: "Camino del Suspiro, S/N, Calatayud, Zaragoza",
+            address: "C. Suspiro, Barrio del Río, 50300 Calatayud",
+            phone: "+34 637 384 424",
+            whatsapp: "+34 637 384 424",
+            email: "reservas@casaruraldonasara.com",
+            link: "https://example-booking-system.com/donasara",
+            desc: "Doña Sara es una casa rural pensada para quienes buscan desconectar, respirar naturaleza y disfrutar de la calma del entorno. Un refugio acogedor donde tradición, comodidad y paisaje se unen para crear una experiencia inolvidable."
+        };
+
+        // DOM elements cache
+        const domElements = {
+            location: document.getElementById('placeholder-text-location'),
+            address: document.getElementById('placeholder-text-address'),
+            phone: document.getElementById('placeholder-text-phone'),
+            whatsapp: document.getElementById('placeholder-text-whatsapp'),
+            email: document.getElementById('placeholder-text-email'),
+            link: document.getElementById('placeholder-text-link'),
+            desc: document.getElementById('placeholder-text-desc'),
+            linkPhoneCta: document.getElementById('link-phone-cta'),
+            linkWhatsappCta: document.getElementById('link-whatsapp-cta'),
+            linkEmailCta: document.getElementById('link-email-cta')
+        };
+
+        // Inputs from editing panel
+        const inputs = {
+            location: document.getElementById('input-location'),
+            address: document.getElementById('input-address'),
+            phone: document.getElementById('input-phone'),
+            whatsapp: document.getElementById('input-whatsapp'),
+            email: document.getElementById('input-email'),
+            link: document.getElementById('input-link'),
+            desc: document.getElementById('input-desc')
+        };
+
+        // Function to update placeholder visual representations
+        function updatePlaceholders() {
+            // Read values from custom editor panel
+            placeholders.location = inputs.location.value || "{UBICACIÓN EXACTA DE DOÑA SARA}";
+            placeholders.address = inputs.address.value || "{DIRECCIÓN COMPLETA}";
+            placeholders.phone = inputs.phone.value || "{TELÉFONO}";
+            placeholders.whatsapp = inputs.whatsapp.value || "{WHATSAPP}";
+            placeholders.email = inputs.email.value || "{EMAIL}";
+            placeholders.link = inputs.link.value || "{ENLACE DE CONTACTO}";
+            placeholders.desc = inputs.desc.value || "{TEXTO PERSONALIZADO SOBRE DOÑA SARA}";
+
+            // Update UI elements
+            domElements.location.textContent = placeholders.location;
+            domElements.address.textContent = placeholders.address;
+            domElements.phone.textContent = placeholders.phone;
+            domElements.whatsapp.textContent = placeholders.whatsapp;
+            domElements.email.textContent = placeholders.email;
+            domElements.link.textContent = placeholders.link;
+            domElements.link.href = placeholders.link;
+            domElements.desc.textContent = placeholders.desc;
+
+            // Clean and format phone for tel: links
+            const cleanPhone = placeholders.phone.replace(/\s+/g, '');
+
+            // Formulate WhatsApp API number (prepend Spanish prefix 34 if only 9 digits are supplied)
+            let rawWa = placeholders.whatsapp.replace(/[^0-9]/g, '');
+            if (rawWa.length === 9 && (rawWa.startsWith('6') || rawWa.startsWith('7'))) {
+                rawWa = '34' + rawWa;
+            }
+
+            // Update direct trigger anchor links
+            domElements.linkPhoneCta.href = `tel:${cleanPhone}`;
+            domElements.linkWhatsappCta.href = `https://wa.me/${rawWa}?text=Hola!%20Me%20interesa%20reservar%20una%20estancia%20en%20Doña%20Sara`;
+            domElements.linkEmailCta.href = `mailto:${placeholders.email}?subject=Consulta%20de%20Disponibilidad%20Do%C3%B1a%20Sara`;
+        }
+
+        // Configuration panel toggler
+        function toggleConfigPanel() {
+            const panel = document.getElementById('panel-content');
+            if (panel.classList.contains('hidden')) {
+                panel.classList.remove('hidden');
+                panel.classList.add('animate-fade-in');
+            } else {
+                panel.classList.add('hidden');
+            }
+        }
+
+        // Mobile responsive menu toggle
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            const icon = document.getElementById('menu-icon');
+            if (menu.classList.contains('hidden')) {
+                menu.classList.remove('hidden');
+                icon.className = 'fa-solid fa-xmark text-xl';
+            } else {
+                menu.classList.add('hidden');
+                icon.className = 'fa-solid fa-bars text-xl';
+            }
+        }
+
+        // Dynamic Pricing / Booking Calculator
+        const pricePerNight = 120; // Base seasonal pricing per night
+        const extraGuestFee = 20;  // Per extra guest above 2
+
+        // ----------------- LEAFLET MAP & ROUTES DATA -----------------
+        let map;
+        let mapLayers = {
+            polylines: [],
+            markers: []
+        };
+        
+        // Define details for 3 Routes with proper colors and paths
+        const routesData = [
+            {
+                id: 0,
+                color: '#C07A65', // Terracotta
+                name: "Ruta del Mudéjar e Historia",
+                center: [41.340, -1.720],
+                zoom: 11,
+                path: [
+                    [41.3530, -1.6430], // Calatayud
+                    [41.3283, -1.7161], // Terrer
+                    [41.3325, -1.7984], // Ateca
+                    [41.3323, -1.9022]  // Alhama de Aragón (extension)
+                ],
+                pois: [
+                    { coords: [41.3530, -1.6430], name: "Calatayud", desc: "Colegiata de Santa María (Patrimonio Mudéjar)" },
+                    { coords: [41.3283, -1.7161], name: "Terrer", desc: "Iglesia de la Asunción con torre mudéjar exquisita" },
+                    { coords: [41.3325, -1.7984], name: "Ateca", desc: "Torre del Reloj y conjunto fortificado medieval" }
+                ]
+            },
+            {
+                id: 1,
+                color: '#3D4E3D', // Olive Green
+                name: "Ruta del Agua y Naturaleza",
+                center: [41.220, -1.750],
+                zoom: 11,
+                path: [
+                    [41.3530, -1.6430], // Calatayud
+                    [41.2510, -1.7010], // Munébrega (paso)
+                    [41.1944, -1.7825], // Nuévalos / Monasterio de Piedra
+                    [41.1901, -1.8842]  // Jaraba / Hoces del Mesa
+                ],
+                pois: [
+                    { coords: [41.1944, -1.7825], name: "Monasterio de Piedra", desc: "Paraje idílico de cascadas y naturaleza salvaje" },
+                    { coords: [41.1901, -1.8842], name: "Jaraba (Hoces del Río Mesa)", desc: "Imponentes cañones de piedra y aguas termales saludables" }
+                ]
+            },
+            {
+                id: 2,
+                color: '#881337', // Burgundy
+                name: "Ruta del Vino y Arqueología",
+                center: [41.290, -1.600],
+                zoom: 11,
+                path: [
+                    [41.3530, -1.6430], // Calatayud
+                    [41.2510, -1.7010], // Munébrega (Bodegas)
+                    [41.2912, -1.5201], // Mara / Segeda Ruins
+                    [41.2505, -1.4552]  // Belmonte de Gracián
+                ],
+                pois: [
+                    { coords: [41.2510, -1.7010], name: "Munébrega", desc: "Viñedos centenarios de garnacha tinta local" },
+                    { coords: [41.2912, -1.5201], name: "Mara (Ruinas de Segeda)", desc: "Gran asentamiento celtíbero que reformó nuestro calendario" }
+                ]
+            }
+        ];
+
+        function initInteractiveMap() {
+            // Check if map is already initialized to avoid re-init error
+            if (map) return;
+            
+            // Initialize Leaflet Map focused on Calatayud area
+            map = L.map('interactive-routes-map', {
+                scrollWheelZoom: false,
+                zoomControl: true
+            }).setView([41.290, -1.680], 10);
+
+            // Clean tile layer using CartoDB Positron for warm & minimal aesthetic
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <span class="text-xs">CartoDB &amp; OpenStreetMap</span> contributors'
+            }).addTo(map);
+
+            // Draw all routes on map
+            routesData.forEach(route => {
+                // Add Polyline
+                const polyline = L.polyline(route.path, {
+                    color: route.color,
+                    weight: 3.5,
+                    opacity: 0.6,
+                    dashArray: route.id === 2 ? '5, 8' : null // Wine route dashed
+                }).addTo(map);
+                
+                mapLayers.polylines.push({ id: route.id, layer: polyline });
+
+                // Add POIs
+                route.pois.forEach(poi => {
+                    const customMarkerIcon = createSvgIcon(route.color);
+                    const marker = L.marker(poi.coords, { icon: customMarkerIcon }).addTo(map);
+                    
+                    marker.bindPopup(`
+                        <div class="p-2">
+                            <h4 class="font-serif font-bold text-earth-900 text-sm mb-1">${poi.name}</h4>
+                            <p class="text-xs text-earth-800 leading-snug">${poi.desc}</p>
+                            <span class="inline-block mt-2 text-[10px] uppercase font-bold text-[${route.color}]">${route.name}</span>
+                        </div>
+                    `);
+                    
+                    mapLayers.markers.push({ id: route.id, layer: marker });
+                });
+            });
+
+            // Auto-select Route 1 (Mudéjar) on init
+            selectRoute(0);
+        }
+
+        // Helper to generate dynamic custom SVG marker icons (No offline asset breakage!)
+        function createSvgIcon(color) {
+            return L.divIcon({
+                html: `
+                    <div class="relative flex items-center justify-center">
+                        <svg width="28" height="38" viewBox="0 0 30 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M15 0C6.71573 0 0 6.71573 0 15C0 26.25 15 42 15 42C15 42 30 26.25 30 15C30 6.71573 23.2843 0 15 0Z" fill="${color}"/>
+                            <circle cx="15" cy="15" r="5" fill="#FFFFFF"/>
+                        </svg>
+                    </div>
+                `,
+                className: '',
+                iconSize: [28, 38],
+                iconAnchor: [14, 38],
+                popupAnchor: [0, -36]
+            });
+        }
+
+        // Interactivity to select a specific route card
+        function selectRoute(routeId) {
+            const route = routesData.find(r => r.id === routeId);
+            if (!route) return;
+
+            // Update Map view smoothly
+            map.flyTo(route.center, route.zoom, {
+                animate: true,
+                duration: 1.2
+            });
+
+            // Style and focus state on UI Cards
+            [0, 1, 2].forEach(id => {
+                const card = document.getElementById(`route-card-${id}`);
+                const rData = routesData.find(r => r.id === id);
+                if (id === routeId) {
+                    card.classList.add('route-active-card');
+                    card.style.borderColor = rData.color;
+                } else {
+                    card.classList.remove('route-active-card');
+                    card.style.borderColor = '#E6DFD3'; // Reset border color
+                }
+            });
+
+            // Adjust opacity of map elements for active highlighting
+            mapLayers.polylines.forEach(item => {
+                if (item.id === routeId) {
+                    item.layer.setStyle({ weight: 6, opacity: 0.95 });
+                    item.layer.bringToFront();
+                } else {
+                    item.layer.setStyle({ weight: 3, opacity: 0.25 });
+                }
+            });
+
+            mapLayers.markers.forEach(item => {
+                if (item.id === routeId) {
+                    item.layer.setOpacity(1.0);
+                } else {
+                    item.layer.setOpacity(0.3);
+                }
+            });
+        }
+
+        function calculatePrice() {
+            const checkInVal = document.getElementById('calc-checkin').value;
+            const checkOutVal = document.getElementById('calc-checkout').value;
+            const guests = parseInt(document.getElementById('calc-guests').value);
+            const priceBox = document.getElementById('price-box');
+            
+            if (!checkInVal || !checkOutVal) return;
+
+            const checkIn = new Date(checkInVal);
+            const checkOut = new Date(checkOutVal);
+
+            if (checkOut <= checkIn) {
+                // Return if checkout date is incorrect or before check-in
+                priceBox.classList.add('hidden');
+                return;
+            }
+
+            // Calculate nights
+            const diffTime = Math.abs(checkOut - checkIn);
+            const diffNights = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffNights > 0) {
+                let dailyRate = pricePerNight;
+                if (guests > 2) {
+                    dailyRate += (guests - 2) * extraGuestFee;
+                }
+                const totalEstimated = dailyRate * diffNights;
+                
+                // Show calculations
+                document.getElementById('estimated-price').textContent = totalEstimated;
+                document.getElementById('estimated-nights').textContent = `por ${diffNights} noche(s) para ${guests} huésped(es)`;
+                priceBox.classList.remove('hidden');
+            } else {
+                priceBox.classList.add('hidden');
+            }
+        }
+
+        // Handle the Form Submit smoothly
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            
+            const checkInVal = document.getElementById('calc-checkin').value;
+            const checkOutVal = document.getElementById('calc-checkout').value;
+            const guests = document.getElementById('calc-guests').value;
+            const guestName = document.getElementById('calc-name').value;
+            const totalPrice = document.getElementById('estimated-price').textContent;
+            
+            // Build informative messages
+            const whatsAppMessage = `Hola Doña Sara! Me gustaría reservar a nombre de *${guestName}*. Entrada: *${checkInVal}*, Salida: *${checkOutVal}*, para *${guests}* personas. Presupuesto aproximado: *${totalPrice}* €`;
+            
+            // Show alert feedback container
+            const alertBox = document.getElementById('form-success-alert');
+            alertBox.classList.remove('hidden');
+            
+            // Formulate WhatsApp API number with 34 prefix safety
+            let rawWa = placeholders.whatsapp.replace(/[^0-9]/g, '');
+            if (rawWa.length === 9 && (rawWa.startsWith('6') || rawWa.startsWith('7'))) {
+                rawWa = '34' + rawWa;
+            }
+            
+            // Form fallback link update with details
+            const targetUrl = `https://wa.me/${rawWa}?text=${encodeURIComponent(whatsAppMessage)}`;
+            document.getElementById('placeholder-text-link').href = targetUrl;
+            
+            // Open WhatsApp automatically in a graceful way
+            setTimeout(() => {
+                window.open(targetUrl, '_blank');
+            }, 1200);
+        }
+
+        // Lightbox state control
+        let currentImgIndex = 0;
+        const galleryData = [
+            {
+                imgId: 'gal-img-0',
+                title: 'Dormitorio Principal',
+                desc: 'Luz natural inmensa con ventanas de madera orientadas hacia el amanecer de los campos aragoneses.'
+            },
+            {
+                imgId: 'gal-img-1',
+                title: 'Salón Acogedor',
+                desc: 'Chimenea original construida con piedra local, perfecta para calentar las tardes frescas.'
+            },
+            {
+                imgId: 'gal-img-2',
+                title: 'Cocina Tradicional',
+                desc: 'Espacio totalmente equipado, combinando azulejería tradicional y encimeras de piedra natural.'
+            },
+            {
+                imgId: 'gal-img-3',
+                title: 'Baño de Piedra',
+                desc: 'Sanitarios y griferías de estilo clásico con materiales nobles y toallas de alta calidad.'
+            },
+            {
+                imgId: 'gal-img-4',
+                title: 'Rincones con Encanto',
+                desc: 'Espacio idílico para disfrutar de una lectura relajada o saborear un té en el silencio rural.'
+            },
+            {
+                imgId: 'gal-img-5',
+                title: 'Terraza y Desayunador',
+                desc: 'Disfruta de la brisa exterior de Calatayud contemplando la inmensidad del paisaje.'
+            }
+        ];
+
+        // Function to let visitors share the page easily
+        function sharePage() {
+            const shareTitle = 'Casa Rural Doña Sara | Calatayud';
+            const shareText = 'Echa un vistazo a la Casa Rural Doña Sara en Calatayud. Calma, tradición y naturaleza en un refugio inolvidable.';
+            const shareUrl = window.location.href;
+
+            if (navigator.share) {
+                // Native Mobile Share menu
+                navigator.share({
+                    title: shareTitle,
+                    text: shareText,
+                    url: shareUrl
+                })
+                .then(() => console.log('Contenido compartido con éxito'))
+                .catch((error) => console.log('Error compartiendo:', error));
+            } else {
+                // Fallback for Desktop: Copy link to clipboard
+                const dummyInput = document.createElement('input');
+                dummyInput.value = shareUrl;
+                document.body.appendChild(dummyInput);
+                dummyInput.select();
+                
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        showToastNotification();
+                    }
+                } catch (err) {
+                    console.error('No se pudo copiar el enlace', err);
+                }
+                document.body.removeChild(dummyInput);
+            }
+        }
+
+        // Display beautiful temporary visual feedback toast for copying links
+        function showToastNotification() {
+            const toast = document.getElementById('share-toast');
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        function openLightbox(index) {
+            currentImgIndex = index;
+            const item = galleryData[currentImgIndex];
+            const originalImg = document.getElementById(item.imgId);
+            
+            document.getElementById('lightbox-img').src = originalImg.src;
+            document.getElementById('lightbox-title').textContent = item.title;
+            document.getElementById('lightbox-desc').textContent = item.desc;
+            
+            const lightbox = document.getElementById('lightbox');
+            lightbox.classList.remove('hidden');
+            document.body.style.overflow = 'hidden'; // block page scroll
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.add('hidden');
+            document.body.style.overflow = ''; // restore scroll
+        }
+
+        function changeLightboxImg(direction) {
+            currentImgIndex += direction;
+            if (currentImgIndex >= galleryData.length) {
+                currentImgIndex = 0;
+            } else if (currentImgIndex < 0) {
+                currentImgIndex = galleryData.length - 1;
+            }
+            const item = galleryData[currentImgIndex];
+            const originalImg = document.getElementById(item.imgId);
+            
+            document.getElementById('lightbox-img').src = originalImg.src;
+            document.getElementById('lightbox-title').textContent = item.title;
+            document.getElementById('lightbox-desc').textContent = item.desc;
+        }
+
+        // Keyboard support for Lightbox
+        document.addEventListener('keydown', function(event) {
+            const lightbox = document.getElementById('lightbox');
+            if (!lightbox.classList.contains('hidden')) {
+                if (event.key === 'Escape') {
+                    closeLightbox();
+                } else if (event.key === 'ArrowRight') {
+                    changeLightboxImg(1);
+                } else if (event.key === 'ArrowLeft') {
+                    changeLightboxImg(-1);
+                }
+            }
+        });
+
+        // Initialize variables and setup page on window load
+        window.onload = function() {
+            // Setup placeholder inputs on startup
+            updatePlaceholders();
+            
+            // Set minimum dates in calculator for safety
+            const todayStr = new Date().toISOString().split('T')[0];
+            document.getElementById('calc-checkin').min = todayStr;
+            document.getElementById('calc-checkout').min = todayStr;
+
+            // Start the Leaflet Interactive Map
+            initInteractiveMap();
+        }
+    </script>
+</body>
+</html>
